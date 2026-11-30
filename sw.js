@@ -26,6 +26,7 @@ self.addEventListener("fetch",e=>{
     }));
     return;
   }
+  if(url.pathname.startsWith("/admin"))return;
   if(url.pathname.startsWith("/api/"))return;
   if(e.request.mode==="navigate"){
     e.respondWith(fetch(e.request,{cache:"no-store"}).then(n=>{
