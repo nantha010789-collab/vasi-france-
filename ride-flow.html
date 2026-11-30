@@ -212,7 +212,7 @@
       }
       .panel.bookingMode,
       .panel.driverMode {
-        max-height: min(68vh, 680px);
+        max-height: min(76dvh, 760px);
       }
       .panel.pinMode {
         max-height: min(230px, 40vh);
@@ -241,8 +241,12 @@
         padding: 0;
         border: 0;
         background: transparent;
-        cursor: pointer;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
+      .grab:active { cursor: grabbing; }
       .grab::before {
         width: 42px;
         height: 4px;
@@ -317,7 +321,11 @@
         font-size: 15px;
         line-height: 1.3;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow-wrap: anywhere;
+        white-space: normal;
       }
       .fieldDot {
         position: absolute;
@@ -1323,7 +1331,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="8" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2" /></svg>
       </button>
       <section id="panel" class="panel" data-scroll-region>
-        <button class="grab" type="button" onclick="togglePanel()" aria-label="Plan your ride" aria-expanded="true"></button>
+        <button class="grab" type="button" aria-label="Drag to expand or collapse the ride sheet" aria-expanded="true"></button>
         <div class="searchHead"><button type="button" aria-label="Back" onclick="closeAddressSearch()">←</button><strong id="searchTitle">Destination</strong></div>
 
         <div class="sheetHeading">
@@ -1603,6 +1611,8 @@
         pickupMarker,
         destMarker,
         routeLine,
+        lastBuiltRouteKey = "",
+        routeBuildSequence = 0,
         driverMarker,
         pickup = null,
         pickupConfirmed = false,
@@ -1878,8 +1888,34 @@
         if ($("panel").classList.contains("pinMode")) return;
         const collapsed = $("panel").classList.toggle("collapsed");
         document.querySelector(".grab")?.setAttribute("aria-expanded", String(!collapsed));
-        setTimeout(() => map?.invalidateSize(), 240);
+        setTimeout(() => map?.invalidateSize({ animate: false, pan: false }), 240);
       }
+      const sheetGrab = document.querySelector(".grab");
+      let sheetDragY = null;
+      let sheetDragMoved = false;
+      sheetGrab?.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || $("panel").classList.contains("pinMode")) return;
+        sheetDragY = event.clientY;
+        sheetDragMoved = false;
+        sheetGrab.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      sheetGrab?.addEventListener("pointerup", (event) => {
+        if (sheetDragY === null) return;
+        const delta = event.clientY - sheetDragY;
+        sheetDragY = null;
+        if (Math.abs(delta) >= 36) {
+          sheetDragMoved = true;
+          const collapsed = $("panel").classList.contains("collapsed");
+          if (delta < 0 && collapsed) togglePanel();
+          if (delta > 0 && !collapsed) togglePanel();
+        }
+      });
+      sheetGrab?.addEventListener("pointercancel", () => { sheetDragY = null; });
+      sheetGrab?.addEventListener("click", (event) => {
+        if (sheetDragMoved) { event.preventDefault(); sheetDragMoved = false; }
+        else togglePanel();
+      });
       function activePinKind() {
         if (!$("pickupPinConfirm").classList.contains("hidden")) return "pickup";
         return null;
@@ -2419,6 +2455,8 @@
             const vectorMap = vectorLayer.getMaplibreMap();
             vectorMap.once("load", () => {
               mapBaseLayer = vectorLayer;
+              if (map.hasLayer(mapFallbackLayer)) map.removeLayer(mapFallbackLayer);
+              if (map.hasLayer(publicRasterFallback)) map.removeLayer(publicRasterFallback);
               document.body.dataset.mapVector = "ready";
               mapAttributionControl.addAttribution(
                 '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://www.openmaptiles.org" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>',
@@ -2427,6 +2465,7 @@
             });
             vectorMap.on("error", () => {
               document.body.dataset.mapVector = "error";
+              if (!vectorMap.loaded() && map.hasLayer(vectorLayer)) map.removeLayer(vectorLayer);
               if (!map.hasLayer(mapFallbackLayer)) mapFallbackLayer.addTo(map);
               if (!vectorMap.loaded() && map.hasLayer(vectorLayer)) map.removeLayer(vectorLayer);
             });
@@ -2490,8 +2529,6 @@
           mapResizeTimer = setTimeout(() => {
             map.invalidateSize({ animate: false, pan: false });
             if (activePinKind()) alignPinWithVisibleMap("pickup");
-            else if (routeLine && !$("booking").classList.contains("hidden"))
-              map.fitBounds(routeLine.getBounds(), routeMapPadding($("map").getBoundingClientRect(), $("panel").getBoundingClientRect()));
           }, 150);
         };
         window.addEventListener("resize", resizeRideMap);
@@ -3015,6 +3052,7 @@
       async function buildRoute() {
         if (!pickup || !pickupConfirmed || !destination)
           return;
+        const buildSequence = ++routeBuildSequence;
         $("status").textContent = "Calculating route…";
         try {
           const points = [
@@ -3022,7 +3060,16 @@
             ...stops.map((s) => [s.lat, s.lng]),
             destination,
           ];
-          const routeKey = "route:" + points.map((p) => p.map((n) => Number(n).toFixed(4)).join(",")).join("|");
+          const routeKey = "route:" + points.map((p) => p.map((n) => Number(n).toFixed(6)).join(",")).join("|");
+          if (routeKey === lastBuiltRouteKey && routeLine) {
+            renderTypes();
+            $("booking").classList.remove("hidden");
+            setBookingStep(bookingStep);
+            selectType(selected);
+            syncMapUiState();
+            $("status").textContent = "";
+            return;
+          }
           let r;
           let degraded = false;
           try {
@@ -3039,6 +3086,7 @@
             r = VasiNet.approximateRoute(points);
             degraded = true;
           }
+          if (buildSequence !== routeBuildSequence) return;
           if (!r?.geometry) throw Error(r?.error || "Route unavailable");
           route.km = r.distance_km;
           route.mins = r.duration_min;
@@ -3061,8 +3109,9 @@
           selectType(selected);
           setBookingStep(bookingStep);
           syncMapUiState();
+          lastBuiltRouteKey = routeKey;
           requestAnimationFrame(() => {
-            if (routeLine) map.fitBounds(routeLine.getBounds(), routeMapPadding($("map").getBoundingClientRect(), $("panel").getBoundingClientRect()));
+            if (routeLine && buildSequence === routeBuildSequence) map.fitBounds(routeLine.getBounds(), routeMapPadding($("map").getBoundingClientRect(), $("panel").getBoundingClientRect()));
           });
           const routeSummary = `${degraded ? "Approx. · " : ""}${route.km.toFixed(1)} km · about ${route.mins} min${stops.length ? ` · ${stops.length} stop${stops.length > 1 ? "s" : ""}` : ""}`;
           $("tripInfo").textContent = routeSummary;
@@ -3079,6 +3128,7 @@
                 ? "Route updated with your stop" + (stops.length > 1 ? "s" : "")
                 : "";
         } catch (e) {
+          if (buildSequence !== routeBuildSequence) return;
           console.error(
             "[ride-route] " +
               (e?.stack || e?.message || String(e)) +
