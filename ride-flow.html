@@ -212,6 +212,7 @@
       }
       .panel.bookingMode,
       .panel.driverMode {
+        max-height: min(76vh, 760px);
         max-height: min(76dvh, 760px);
       }
       .panel.pinMode {
@@ -1898,7 +1899,6 @@
         sheetDragY = event.clientY;
         sheetDragMoved = false;
         sheetGrab.setPointerCapture(event.pointerId);
-        event.preventDefault();
       });
       sheetGrab?.addEventListener("pointerup", (event) => {
         if (sheetDragY === null) return;
@@ -2467,7 +2467,6 @@
               document.body.dataset.mapVector = "error";
               if (!vectorMap.loaded() && map.hasLayer(vectorLayer)) map.removeLayer(vectorLayer);
               if (!map.hasLayer(mapFallbackLayer)) mapFallbackLayer.addTo(map);
-              if (!vectorMap.loaded() && map.hasLayer(vectorLayer)) map.removeLayer(vectorLayer);
             });
           } catch (error) {
             mapBaseLayer = mapFallbackLayer;
