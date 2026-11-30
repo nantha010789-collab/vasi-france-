@@ -113,7 +113,14 @@
 
   function returnSafely() {
     if (typeof window.vasiRideBack === "function" && window.vasiRideBack()) return;
-    location.replace(fallback);
+    let previous = null;
+    try { previous = document.referrer ? new URL(document.referrer) : null; } catch (_) {}
+    if (previous && previous.origin === location.origin && history.length > 1) {
+      history.back();
+      return;
+    }
+    if (history.length <= 1 || !previous || previous.origin !== location.origin)
+      location.replace(fallback);
   }
 
   function install() {
