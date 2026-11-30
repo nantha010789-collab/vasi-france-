@@ -109,7 +109,7 @@ test("the shared return control is valid JavaScript and has safe navigation rule
   assert.match(source, /"settings\.html": "account\.html"/);
   assert.match(source, /page === "admin-login\.html"/);
   assert.match(source, /parent === "admin" && page === "index\.html"/);
-  assert.match(source, /parent === "admin"\) fallback = "\.\/"/);
+  assert.match(source, /fallback = "\/admin\/"\)/);
   assert.match(source, /"driver\.html": "driver-home\.html"/);
   assert.match(source, /"delivery-driver\.html": "driver-home\.html"/);
   assert.match(source, /"restaurant-dashboard\.html": "partner\.html"/);
