@@ -27,9 +27,10 @@ test("public policy pages are bilingual and have stable canonical URLs", () => {
   }
 });
 
-test("about page identifies the co-founder and launch region", () => {
+test("about page identifies the founder, co-founder and launch region", () => {
   const about = read("website/about.html");
-  assert.match(about, /Sameena Vacsananthan/);
+  assert.match(about, /data-en="Founder"[^>]*>[^<]+<\/span><h2>Sivakumar Vacsananthan<\/h2>/);
+  assert.match(about, /data-en="Co-founder"[^>]*>[^<]+<\/span><h2>Kiddinan Sivakumar<\/h2>/);
   assert.match(about, /Paris · Île-de-France/);
   assert.match(about, /pré-lancement|déploiement est progressif/i);
 });
