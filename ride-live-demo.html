@@ -19,11 +19,29 @@
       @media(min-width:780px) and (orientation:landscape){.app,body[data-phase="pickupPhase"] .app,body[data-phase="tripPhase"] .app{--sheet-height:100dvh}.map{inset:0}.sheet{top:0;left:auto;width:clamp(390px,38vw,470px);border-radius:28px 0 0 28px;padding-top:max(20px,calc(env(safe-area-inset-top,0px) + 12px));display:grid;align-items:center}.top{right:clamp(390px,38vw,470px)}.instruction{right:calc(clamp(390px,38vw,470px) + 12px)}.recenter{right:calc(clamp(390px,38vw,470px) + 14px);bottom:16px}.phase{width:100%}.leaflet-control-attribution{max-width:46vw;margin-bottom:4px!important;margin-right:calc(clamp(390px,38vw,470px) + 8px)!important}}
       @media(max-height:690px){.app{--sheet-height:330px}body[data-phase="pickupPhase"] .app,body[data-phase="tripPhase"] .app{--sheet-height:178px}.sheet{padding-top:7px}.grab{margin-bottom:7px}.phase{gap:7px}.phase h1,.navHead h1{font-size:21px}.copy{font-size:11px}.offer{padding:8px}.primary,.secondary{min-height:41px;padding-block:7px}.person{padding:7px}.quickActions button{min-height:37px}body[data-phase="pickupPhase"] .phase,body[data-phase="tripPhase"] .phase{gap:4px}body[data-phase="pickupPhase"] .person,body[data-phase="tripPhase"] .person{padding:4px 6px}body[data-phase="pickupPhase"] .quickActions button,body[data-phase="tripPhase"] .quickActions button{min-height:27px}body[data-phase="pickupPhase"] .primary,body[data-phase="tripPhase"] .primary{min-height:31px}}
       @media(max-width:355px){.sheet{padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px))}.demoBadge{padding-inline:7px}.buttonRow{grid-template-columns:1fr}.phase{gap:6px}.copy{font-size:10px}.offer{padding:7px}.pinBox{grid-template-columns:1fr}.pinBox button{min-width:0}.person{grid-template-columns:42px minmax(0,1fr)}.rating{display:none}}
-          body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .phase{align-content:start;overflow-y:auto;overscroll-behavior:contain}
       .navHead{align-items:center}.navHead>div:first-child{min-width:0}.eta b{line-height:1.15;white-space:nowrap}
       @media(max-width:779px), (orientation:portrait){
-        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .app{--sheet-height:clamp(210px,29dvh,250px)}
-        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .phase{gap:7px}
+        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .app{
+          height:100svh;
+          --sheet-height:var(--navigation-sheet-height, 220px);
+        }
+        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .sheet{
+          height:auto;
+          padding-top:7px;
+          transition:none;
+        }
+        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .phase{
+          height:auto;
+          margin:0 auto;
+          align-content:start;
+          gap:6px;
+        }
+        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .primary{
+          min-height:44px;
+        }
+        body:is([data-phase="pickupPhase"],[data-phase="tripPhase"]) .recenter{
+          bottom:calc(var(--sheet-height) + 32px);
+        }
       }
     </style>
   <link rel="stylesheet" href="/vasi-responsive.css?v=1" />
@@ -108,6 +126,14 @@
 
       function showPhase(id){document.body.dataset.phase=id;["driverPhase","pickupPhase","arrivedPhase","tripPhase","completePhase"].forEach(name=>document.getElementById(name).hidden=name!==id);requestAnimationFrame(()=>map.invalidateSize())}
       function setInstruction(show,title,road,distance,icon="↰"){const box=document.getElementById("instruction");box.hidden=!show;if(!show)return;document.getElementById("turnTitle").textContent=title;document.getElementById("turnRoad").textContent=road;document.getElementById("turnDistance").textContent=distance;document.getElementById("turnIcon").textContent=icon}
+      const navigationSheet = document.querySelector(".sheet");
+      const navigationApp = document.querySelector(".app");
+      new ResizeObserver(() => {
+        navigationApp.style.setProperty(
+          "--navigation-sheet-height",
+          Math.ceil(navigationSheet.getBoundingClientRect().height) + "px",
+        );
+      }).observe(navigationSheet);
       function sheetHeight(){return document.querySelector(".sheet")?.getBoundingClientRect().height||0}
       function formatNavDistance(metres){const value=Math.max(0,Number(metres)||0);if(value>=1000)return(value/1000).toFixed(value>=10000?0:1).replace(".",",")+" km";return Math.max(10,Math.round(value/10)*10)+" m"}
       function manoeuvreLabel(step={}){const type=String(step.type||"continue"),modifier=String(step.modifier||"straight");if(type==="arrive")return{title:"Vous êtes arrivé",icon:"●"};if(type==="roundabout"||type==="rotary")return{title:"Prenez le rond-point",icon:"⟳"};if(type==="merge")return{title:"Insérez-vous",icon:modifier.includes("left")?"↖":"↗"};if(type==="fork")return{title:modifier.includes("left")?"Restez à gauche":"Restez à droite",icon:modifier.includes("left")?"↖":"↗"};if(modifier==="uturn")return{title:"Faites demi-tour",icon:"↶"};if(modifier==="sharp left")return{title:"Tournez fortement à gauche",icon:"↶"};if(modifier==="sharp right")return{title:"Tournez fortement à droite",icon:"↷"};if(modifier==="slight left")return{title:"Restez légèrement à gauche",icon:"↖"};if(modifier==="slight right")return{title:"Restez légèrement à droite",icon:"↗"};if(modifier.includes("left"))return{title:"Tournez à gauche",icon:"↰"};if(modifier.includes("right"))return{title:"Tournez à droite",icon:"↱"};return{title:"Continuez tout droit",icon:"↑"}}
